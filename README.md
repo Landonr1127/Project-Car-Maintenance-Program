@@ -71,7 +71,7 @@ java -cp bin Main
 
 ## Demo
 
-- [Video WalkThrough]()
+- [Video WalkThrough](https://youtu.be/3J_70zKivK0)
 
 ## Author
 
