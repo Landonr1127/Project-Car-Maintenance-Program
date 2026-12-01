@@ -11,12 +11,14 @@ public class Main {
     private static JTextArea viewDisplayArea = new JTextArea();
 
     public static void main(String[] arguments) {
+        // Swing components must be initialized on the Event Dispatch Thread to prevent UI threading glitches
         SwingUtilities.invokeLater(() -> {
             JFrame windowFrame = new JFrame("Project Car Maintenance Program");
             windowFrame.setSize(560, 440);
             windowFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             windowFrame.setLocationRelativeTo(null);
 
+            // CardLayout lets us swap screens inside one window instead of spawning multiple popup windows
             containerPanel.add(createMainMenuPanel(), "MENU");
             containerPanel.add(createViewDataPanel(), "VIEW");
             containerPanel.add(createAddDataPanel(windowFrame), "ADD");
@@ -25,6 +27,14 @@ public class Main {
             screenLayout.show(containerPanel, "MENU");
             windowFrame.setVisible(true);
         });
+    }
+
+    private static JButton createQuitButton() {
+        JButton quitButton = new JButton("Quit");
+        quitButton.addActionListener(actionEvent -> {
+            System.exit(0);
+        });
+        return quitButton;
     }
 
     private static JPanel createMainMenuPanel() {
@@ -58,11 +68,8 @@ public class Main {
         layoutConstraints.gridy = 2;
         menuPanel.add(addNewButton, layoutConstraints);
 
-        JButton quitProgramButton = new JButton("Quit");
+        JButton quitProgramButton = createQuitButton();
         quitProgramButton.setFont(new Font("SansSerif", Font.PLAIN, 15));
-        quitProgramButton.addActionListener(actionEvent -> {
-            System.exit(0);
-        });
         layoutConstraints.gridy = 3;
         menuPanel.add(quitProgramButton, layoutConstraints);
 
@@ -98,13 +105,8 @@ public class Main {
             screenLayout.show(containerPanel, "MENU");
         });
 
-        JButton quitButton = new JButton("Quit");
-        quitButton.addActionListener(actionEvent -> {
-            System.exit(0);
-        });
-
         bottomNavigationPanel.add(backToMenuButton);
-        bottomNavigationPanel.add(quitButton);
+        bottomNavigationPanel.add(createQuitButton());
 
         viewPanel.add(topSelectionPanel, BorderLayout.NORTH);
         viewPanel.add(scrollPane, BorderLayout.CENTER);
@@ -128,6 +130,7 @@ public class Main {
         JTextField customSectionField = new JTextField();
         customSectionField.setEnabled(false);
 
+        // Lock the custom name field unless the user specifically selects Custom User Section
         addSectionDropdown.addActionListener(actionEvent -> {
             String selectedChoice = (String) addSectionDropdown.getSelectedItem();
             boolean isCustomSelected = "Custom User Section".equals(selectedChoice);
@@ -155,7 +158,6 @@ public class Main {
         JPanel bottomNavigationPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         JButton addDataButton = new JButton("Add Data to CSV");
         JButton backToMenuButton = new JButton("Back to Main Menu");
-        JButton quitButton = new JButton("Quit");
 
         addDataButton.addActionListener(actionEvent -> {
             String chosenSection = (String) addSectionDropdown.getSelectedItem();
@@ -183,13 +185,9 @@ public class Main {
             screenLayout.show(containerPanel, "MENU");
         });
 
-        quitButton.addActionListener(actionEvent -> {
-            System.exit(0);
-        });
-
         bottomNavigationPanel.add(addDataButton);
         bottomNavigationPanel.add(backToMenuButton);
-        bottomNavigationPanel.add(quitButton);
+        bottomNavigationPanel.add(createQuitButton());
 
         addPanel.add(formPanel, BorderLayout.CENTER);
         addPanel.add(bottomNavigationPanel, BorderLayout.SOUTH);
@@ -198,6 +196,7 @@ public class Main {
     }
 
     private static void saveEntryToCsv(JFrame parentFrame, String section, String item, String value, String notes) {
+        // Replace commas with semicolons so user input never splits into unintended CSV columns
         String cleanSection = section.replace(",", ";");
         String cleanItem = item.replace(",", ";");
         String cleanValue = value.replace(",", ";");
@@ -217,6 +216,7 @@ public class Main {
         availableSections.add("Fluid Capacities");
         availableSections.add("Maintenance");
 
+        // Scan the CSV file so any custom sections created earlier appear automatically in the dropdown
         File dataFile = new File(DATA_FILE_NAME);
         if (dataFile.exists()) {
             try (BufferedReader bufferedReader = new BufferedReader(new FileReader(dataFile))) {
@@ -224,7 +224,7 @@ public class Main {
                 while ((currentLine = bufferedReader.readLine()) != null) {
                     String[] rowParts = currentLine.split(",", 4);
                     if (rowParts.length > 0) {
-                        String savedSection = rowParts[0].trim();
+                        String savedSection = rowParts.trim();
                         if (!savedSection.isEmpty() && !availableSections.contains(savedSection)) {
                             availableSections.add(savedSection);
                         }
@@ -253,11 +253,12 @@ public class Main {
         try (BufferedReader bufferedReader = new BufferedReader(new FileReader(dataFile))) {
             String currentLine;
             while ((currentLine = bufferedReader.readLine()) != null) {
+                // Limit split to 4 parts so empty trailing notes fields are still preserved cleanly
                 String[] rowParts = currentLine.split(",", 4);
-                if (rowParts.length >= 3 && rowParts[0].equalsIgnoreCase(targetSection)) {
-                    String item = rowParts[1];
-                    String value = rowParts[2];
-                    String notes = rowParts.length == 4 ? rowParts[3] : "";
+                if (rowParts.length >= 3 && rowParts.equalsIgnoreCase(targetSection)) {
+                    String item = rowParts;
+                    String value = rowParts;
+                    String notes = rowParts.length == 4 ? rowParts : "";
                     if (notes.isEmpty()) {
                         viewDisplayArea.append("- " + item + ": " + value + "\n");
                     } else {
