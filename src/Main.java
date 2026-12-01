@@ -1,93 +1,278 @@
 import javax.swing.*;
 import java.awt.*;
 import java.io.*;
+import java.util.ArrayList;
 
 public class Main {
+    private static final String DATA_FILE_NAME = "car_data.csv";
+    private static CardLayout screenLayout = new CardLayout();
+    private static JPanel containerPanel = new JPanel(screenLayout);
+    private static JComboBox<String> viewSectionDropdown = new JComboBox<>();
+    private static JTextArea viewDisplayArea = new JTextArea();
+
     public static void main(String[] arguments) {
-        JFrame windowFrame = new JFrame("Car Maintenance MVP");
-        windowFrame.setSize(450, 380);
-        windowFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        windowFrame.setLayout(new BorderLayout(10, 10));
+        SwingUtilities.invokeLater(() -> {
+            JFrame windowFrame = new JFrame("Project Car Maintenance Program");
+            windowFrame.setSize(560, 440);
+            windowFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            windowFrame.setLocationRelativeTo(null);
 
-        String[] sections = {"Torque Specs", "Fluid Capacities", "Maintenance"};
-        JComboBox<String> sectionDropdown = new JComboBox<>(sections);
-        JTextField itemTextField = new JTextField();
-        JTextField valueTextField = new JTextField();
+            containerPanel.add(createMainMenuPanel(), "MENU");
+            containerPanel.add(createViewDataPanel(), "VIEW");
+            containerPanel.add(createAddDataPanel(windowFrame), "ADD");
 
-        JPanel inputPanel = new JPanel(new GridLayout(5, 2, 5, 5));
-        inputPanel.add(new JLabel("Section:"));
-        inputPanel.add(sectionDropdown);
-        inputPanel.add(new JLabel("Item Name:"));
-        inputPanel.add(itemTextField);
-        inputPanel.add(new JLabel("Spec / Value:"));
-        inputPanel.add(valueTextField);
+            windowFrame.add(containerPanel);
+            screenLayout.show(containerPanel, "MENU");
+            windowFrame.setVisible(true);
+        });
+    }
 
-        JButton saveButton = new JButton("Save");
-        JButton loadButton = new JButton("Load Saved Data");
-        JButton clearButton = new JButton("Clear Data");
-        inputPanel.add(saveButton);
-        inputPanel.add(loadButton);
-        inputPanel.add(clearButton);
+    private static JPanel createMainMenuPanel() {
+        JPanel menuPanel = new JPanel(new GridBagLayout());
+        menuPanel.setBorder(BorderFactory.createEmptyBorder(25, 45, 25, 45));
+        GridBagConstraints layoutConstraints = new GridBagConstraints();
+        layoutConstraints.fill = GridBagConstraints.HORIZONTAL;
+        layoutConstraints.insets = new Insets(10, 0, 10, 0);
+        layoutConstraints.gridx = 0;
 
-        JTextArea displayTextArea = new JTextArea();
-        displayTextArea.setEditable(false);
+        JLabel titleLabel = new JLabel("Main Menu", SwingConstants.CENTER);
+        titleLabel.setFont(new Font("SansSerif", Font.BOLD, 22));
+        layoutConstraints.gridy = 0;
+        menuPanel.add(titleLabel, layoutConstraints);
 
-        saveButton.addActionListener(actionEvent -> {
-            String selectedSection = (String) sectionDropdown.getSelectedItem();
-            String itemName = itemTextField.getText().trim();
-            String itemValue = valueTextField.getText().trim();
+        JButton viewPreviousButton = new JButton("View Previous Data");
+        viewPreviousButton.setFont(new Font("SansSerif", Font.PLAIN, 15));
+        viewPreviousButton.addActionListener(actionEvent -> {
+            refreshViewDropdown();
+            viewDisplayArea.setText("");
+            screenLayout.show(containerPanel, "VIEW");
+        });
+        layoutConstraints.gridy = 1;
+        menuPanel.add(viewPreviousButton, layoutConstraints);
 
-            if (itemName.isEmpty() || itemValue.isEmpty()) {
-                JOptionPane.showMessageDialog(windowFrame, "Fill in both Item and Value.");
+        JButton addNewButton = new JButton("Add New Data");
+        addNewButton.setFont(new Font("SansSerif", Font.PLAIN, 15));
+        addNewButton.addActionListener(actionEvent -> {
+            screenLayout.show(containerPanel, "ADD");
+        });
+        layoutConstraints.gridy = 2;
+        menuPanel.add(addNewButton, layoutConstraints);
+
+        JButton quitProgramButton = new JButton("Quit");
+        quitProgramButton.setFont(new Font("SansSerif", Font.PLAIN, 15));
+        quitProgramButton.addActionListener(actionEvent -> {
+            System.exit(0);
+        });
+        layoutConstraints.gridy = 3;
+        menuPanel.add(quitProgramButton, layoutConstraints);
+
+        return menuPanel;
+    }
+
+    private static JPanel createViewDataPanel() {
+        JPanel viewPanel = new JPanel(new BorderLayout(10, 10));
+        viewPanel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+
+        JPanel topSelectionPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        topSelectionPanel.add(new JLabel("Choose Section:"));
+        topSelectionPanel.add(viewSectionDropdown);
+
+        JButton pullDataButton = new JButton("Pull Data");
+        topSelectionPanel.add(pullDataButton);
+
+        viewDisplayArea.setEditable(false);
+        viewDisplayArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
+        JScrollPane scrollPane = new JScrollPane(viewDisplayArea);
+
+        pullDataButton.addActionListener(actionEvent -> {
+            String chosenSection = (String) viewSectionDropdown.getSelectedItem();
+            if (chosenSection == null) {
                 return;
             }
+            loadSectionData(chosenSection);
+        });
 
-            try (FileWriter fileWriter = new FileWriter("car_data.csv", true)) {
-                fileWriter.write(selectedSection + "- " + itemName + ": " + itemValue + "\n");
-                JOptionPane.showMessageDialog(windowFrame, "Saved!");
-                itemTextField.setText("");
-                valueTextField.setText("");
-            } catch (IOException inputOutputException) {
-                JOptionPane.showMessageDialog(windowFrame, "Error saving file.");
+        JPanel bottomNavigationPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JButton backToMenuButton = new JButton("Back to Main Menu");
+        backToMenuButton.addActionListener(actionEvent -> {
+            screenLayout.show(containerPanel, "MENU");
+        });
+
+        JButton quitButton = new JButton("Quit");
+        quitButton.addActionListener(actionEvent -> {
+            System.exit(0);
+        });
+
+        bottomNavigationPanel.add(backToMenuButton);
+        bottomNavigationPanel.add(quitButton);
+
+        viewPanel.add(topSelectionPanel, BorderLayout.NORTH);
+        viewPanel.add(scrollPane, BorderLayout.CENTER);
+        viewPanel.add(bottomNavigationPanel, BorderLayout.SOUTH);
+
+        return viewPanel;
+    }
+    private static JPanel createAddDataPanel(JFrame parentFrame) {
+        JPanel addPanel = new JPanel(new BorderLayout(10, 10));
+        addPanel.setBorder(BorderFactory.createEmptyBorder(15, 20, 15, 20));
+
+        JPanel formPanel = new JPanel(new GridLayout(5, 2, 10, 12));
+
+        String[] sectionChoices = {
+            "Torque Specs",
+            "Fluid Capacities",
+            "Maintenance",
+            "Custom User Section"
+        };
+        JComboBox<String> addSectionDropdown = new JComboBox<>(sectionChoices);
+        JTextField customSectionField = new JTextField();
+        customSectionField.setEnabled(false);
+
+        addSectionDropdown.addActionListener(actionEvent -> {
+            String selectedChoice = (String) addSectionDropdown.getSelectedItem();
+            boolean isCustomSelected = "Custom User Section".equals(selectedChoice);
+            customSectionField.setEnabled(isCustomSelected);
+            if (!isCustomSelected) {
+                customSectionField.setText("");
             }
         });
 
-        loadButton.addActionListener(actionEvent -> {
-            displayTextArea.setText("");
-            File dataFile = new File("car_data.csv");
-            if (!dataFile.exists()) {
-                displayTextArea.setText("No data saved yet.");
+        JTextField itemNameField = new JTextField();
+        JTextField specValueField = new JTextField();
+        JTextField notesField = new JTextField();
+
+        formPanel.add(new JLabel("Choose Section:"));
+        formPanel.add(addSectionDropdown);
+        formPanel.add(new JLabel("Custom Section Name:"));
+        formPanel.add(customSectionField);
+        formPanel.add(new JLabel("Item Name:"));
+        formPanel.add(itemNameField);
+        formPanel.add(new JLabel("Spec / Value:"));
+        formPanel.add(specValueField);
+        formPanel.add(new JLabel("Notes (Optional):"));
+        formPanel.add(notesField);
+
+        JPanel bottomNavigationPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JButton addDataButton = new JButton("Add Data to CSV");
+        JButton backToMenuButton = new JButton("Back to Main Menu");
+        JButton quitButton = new JButton("Quit");
+
+        addDataButton.addActionListener(actionEvent -> {
+            String chosenSection = (String) addSectionDropdown.getSelectedItem();
+            if ("Custom User Section".equals(chosenSection)) {
+                chosenSection = customSectionField.getText().trim();
+            }
+
+            String itemName = itemNameField.getText().trim();
+            String specValue = specValueField.getText().trim();
+            String optionalNotes = notesField.getText().trim();
+
+            if (chosenSection == null || chosenSection.isEmpty() || itemName.isEmpty() || specValue.isEmpty()) {
+                JOptionPane.showMessageDialog(parentFrame, "Please fill in Section, Item Name, and Spec / Value.");
                 return;
             }
 
+            saveEntryToCsv(parentFrame, chosenSection, itemName, specValue, optionalNotes);
+            itemNameField.setText("");
+            specValueField.setText("");
+            notesField.setText("");
+            customSectionField.setText("");
+        });
+
+        backToMenuButton.addActionListener(actionEvent -> {
+            screenLayout.show(containerPanel, "MENU");
+        });
+
+        quitButton.addActionListener(actionEvent -> {
+            System.exit(0);
+        });
+
+        bottomNavigationPanel.add(addDataButton);
+        bottomNavigationPanel.add(backToMenuButton);
+        bottomNavigationPanel.add(quitButton);
+
+        addPanel.add(formPanel, BorderLayout.CENTER);
+        addPanel.add(bottomNavigationPanel, BorderLayout.SOUTH);
+
+        return addPanel;
+    }
+
+    private static void saveEntryToCsv(JFrame parentFrame, String section, String item, String value, String notes) {
+        String cleanSection = section.replace(",", ";");
+        String cleanItem = item.replace(",", ";");
+        String cleanValue = value.replace(",", ";");
+        String cleanNotes = notes.replace(",", ";");
+
+        try (FileWriter fileWriter = new FileWriter(DATA_FILE_NAME, true)) {
+            fileWriter.write(cleanSection + "," + cleanItem + "," + cleanValue + "," + cleanNotes + "\n");
+            JOptionPane.showMessageDialog(parentFrame, "Saved to " + DATA_FILE_NAME + "!");
+        } catch (IOException inputOutputException) {
+            JOptionPane.showMessageDialog(parentFrame, "Error saving data to CSV file.");
+        }
+    }
+
+    private static void refreshViewDropdown() {
+        ArrayList<String> availableSections = new ArrayList<>();
+        availableSections.add("Torque Specs");
+        availableSections.add("Fluid Capacities");
+        availableSections.add("Maintenance");
+
+        File dataFile = new File(DATA_FILE_NAME);
+        if (dataFile.exists()) {
             try (BufferedReader bufferedReader = new BufferedReader(new FileReader(dataFile))) {
                 String currentLine;
                 while ((currentLine = bufferedReader.readLine()) != null) {
-                    displayTextArea.append(currentLine + "\n");
+                    String[] rowParts = currentLine.split(",", 4);
+                    if (rowParts.length > 0) {
+                        String savedSection = rowParts[0].trim();
+                        if (!savedSection.isEmpty() && !availableSections.contains(savedSection)) {
+                            availableSections.add(savedSection);
+                        }
+                    }
                 }
             } catch (IOException inputOutputException) {
-                displayTextArea.setText("Error reading file.");
+                viewDisplayArea.setText("Error loading section names.");
             }
-        });
+        }
 
-        clearButton.addActionListener(actionEvent -> {
-            int confirmationChoice = JOptionPane.showConfirmDialog(
-                windowFrame,
-                "Wipe all saved data?",
-                "Confirm",
-                JOptionPane.YES_NO_OPTION
-            );
-            if (confirmationChoice == JOptionPane.YES_OPTION) {
-                try (FileWriter fileWriter = new FileWriter("car_data.csv", false)) {
-                    displayTextArea.setText("Data wiped.");
-                } catch (IOException inputOutputException) {
-                    JOptionPane.showMessageDialog(windowFrame, "Error clearing file.");
+        viewSectionDropdown.removeAllItems();
+        for (int index = 0; index < availableSections.size(); index++) {
+            viewSectionDropdown.addItem(availableSections.get(index));
+        }
+    }
+
+    private static void loadSectionData(String targetSection) {
+        viewDisplayArea.setText("=== " + targetSection + " ===\n\n");
+        File dataFile = new File(DATA_FILE_NAME);
+        if (!dataFile.exists()) {
+            viewDisplayArea.append("No saved data found yet.");
+            return;
+        }
+
+        boolean foundAnyMatch = false;
+        try (BufferedReader bufferedReader = new BufferedReader(new FileReader(dataFile))) {
+            String currentLine;
+            while ((currentLine = bufferedReader.readLine()) != null) {
+                String[] rowParts = currentLine.split(",", 4);
+                if (rowParts.length >= 3 && rowParts[0].equalsIgnoreCase(targetSection)) {
+                    String item = rowParts[1];
+                    String value = rowParts[2];
+                    String notes = rowParts.length == 4 ? rowParts[3] : "";
+                    if (notes.isEmpty()) {
+                        viewDisplayArea.append("- " + item + ": " + value + "\n");
+                    } else {
+                        viewDisplayArea.append("- " + item + ": " + value + " (" + notes + ")\n");
+                    }
+                    foundAnyMatch = true;
                 }
             }
-        });
+        } catch (IOException inputOutputException) {
+            viewDisplayArea.setText("Error reading CSV file.");
+            return;
+        }
 
-        windowFrame.add(inputPanel, BorderLayout.NORTH);
-        windowFrame.add(new JScrollPane(displayTextArea), BorderLayout.CENTER);
-        windowFrame.setVisible(true);
+        if (!foundAnyMatch) {
+            viewDisplayArea.append("No entries saved under " + targetSection + " yet.");
+        }
     }
 }
