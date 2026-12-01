@@ -26,7 +26,7 @@ The problem I want to solve (as a car enthusiast) is keeping track of a project 
 ### Installation and Running
 1. Clone the repository and open the project folder
    ```bash
-   git clone https://github.com/Landonr1127/Project-Car-Maintenance-Program/tree/main
+   git clone https://github.com/Landonr1127/Project-Car-Maintenance-Program
    cd Project-Car-Maintenance-Program
    ```
 
