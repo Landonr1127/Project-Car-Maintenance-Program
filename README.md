@@ -66,7 +66,7 @@ java -cp bin Main
 - [x] Build Java Swing GUI with `CardLayout` navigation and action buttons
 - [x] Link dropdown menus to filter saved CSV data by section
 - [x] Support user-created custom sections that automatically appear in the View dropdown
-- [ ] Add mileage countdown math to calculate miles remaining until next maintenance
+- [x] Add mileage countdown math to calculate miles remaining until next maintenance
 - [ ] Add ability to edit or delete individual entries directly from the interface
 
 ## Demo
