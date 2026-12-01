@@ -11,14 +11,12 @@ public class Main {
     private static JTextArea viewDisplayArea = new JTextArea();
 
     public static void main(String[] arguments) {
-        // Swing components must be initialized on the Event Dispatch Thread to prevent UI threading glitches
         SwingUtilities.invokeLater(() -> {
             JFrame windowFrame = new JFrame("Project Car Maintenance Program");
-            windowFrame.setSize(560, 440);
+            windowFrame.setSize(600, 520);
             windowFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             windowFrame.setLocationRelativeTo(null);
 
-            // CardLayout lets us swap screens inside one window instead of spawning multiple popup windows
             containerPanel.add(createMainMenuPanel(), "MENU");
             containerPanel.add(createViewDataPanel(), "VIEW");
             containerPanel.add(createAddDataPanel(windowFrame), "ADD");
@@ -118,7 +116,7 @@ public class Main {
         JPanel addPanel = new JPanel(new BorderLayout(10, 10));
         addPanel.setBorder(BorderFactory.createEmptyBorder(15, 20, 15, 20));
 
-        JPanel formPanel = new JPanel(new GridLayout(5, 2, 10, 12));
+        JPanel formPanel = new JPanel(new GridLayout(9, 2, 10, 8));
 
         String[] sectionChoices = {
             "Torque Specs",
@@ -130,7 +128,28 @@ public class Main {
         JTextField customSectionField = new JTextField();
         customSectionField.setEnabled(false);
 
-        // Lock the custom name field unless the user specifically selects Custom User Section
+        JTextField itemNameField = new JTextField();
+        JTextField specValueField = new JTextField();
+        JTextField notesField = new JTextField();
+
+        JLabel maintenanceTrackingLabel = new JLabel("Maintenance Tracking:");
+        JCheckBox calculateMilesCheckBox = new JCheckBox("Calculate Miles Until Next Change");
+        JLabel currentMileageLabel = new JLabel("Current Vehicle Mileage:");
+        JTextField currentMileageField = new JTextField();
+        JLabel lastChangedMileageLabel = new JLabel("Mileage at Last Change:");
+        JTextField lastChangedMileageField = new JTextField();
+        JLabel serviceIntervalLabel = new JLabel("Change Interval (Miles):");
+        JTextField serviceIntervalField = new JTextField();
+
+        maintenanceTrackingLabel.setVisible(false);
+        calculateMilesCheckBox.setVisible(false);
+        currentMileageLabel.setVisible(false);
+        currentMileageField.setVisible(false);
+        lastChangedMileageLabel.setVisible(false);
+        lastChangedMileageField.setVisible(false);
+        serviceIntervalLabel.setVisible(false);
+        serviceIntervalField.setVisible(false);
+
         addSectionDropdown.addActionListener(actionEvent -> {
             String selectedChoice = (String) addSectionDropdown.getSelectedItem();
             boolean isCustomSelected = "Custom User Section".equals(selectedChoice);
@@ -138,11 +157,38 @@ public class Main {
             if (!isCustomSelected) {
                 customSectionField.setText("");
             }
+
+            boolean isMaintenanceSelected = "Maintenance".equals(selectedChoice);
+            maintenanceTrackingLabel.setVisible(isMaintenanceSelected);
+            calculateMilesCheckBox.setVisible(isMaintenanceSelected);
+            if (!isMaintenanceSelected) {
+                calculateMilesCheckBox.setSelected(false);
+                currentMileageLabel.setVisible(false);
+                currentMileageField.setVisible(false);
+                lastChangedMileageLabel.setVisible(false);
+                lastChangedMileageField.setVisible(false);
+                serviceIntervalLabel.setVisible(false);
+                serviceIntervalField.setVisible(false);
+                currentMileageField.setText("");
+                lastChangedMileageField.setText("");
+                serviceIntervalField.setText("");
+            }
         });
 
-        JTextField itemNameField = new JTextField();
-        JTextField specValueField = new JTextField();
-        JTextField notesField = new JTextField();
+        calculateMilesCheckBox.addActionListener(actionEvent -> {
+            boolean isChecked = calculateMilesCheckBox.isSelected();
+            currentMileageLabel.setVisible(isChecked);
+            currentMileageField.setVisible(isChecked);
+            lastChangedMileageLabel.setVisible(isChecked);
+            lastChangedMileageField.setVisible(isChecked);
+            serviceIntervalLabel.setVisible(isChecked);
+            serviceIntervalField.setVisible(isChecked);
+            if (!isChecked) {
+                currentMileageField.setText("");
+                lastChangedMileageField.setText("");
+                serviceIntervalField.setText("");
+            }
+        });
 
         formPanel.add(new JLabel("Choose Section:"));
         formPanel.add(addSectionDropdown);
@@ -154,6 +200,14 @@ public class Main {
         formPanel.add(specValueField);
         formPanel.add(new JLabel("Notes (Optional):"));
         formPanel.add(notesField);
+        formPanel.add(maintenanceTrackingLabel);
+        formPanel.add(calculateMilesCheckBox);
+        formPanel.add(currentMileageLabel);
+        formPanel.add(currentMileageField);
+        formPanel.add(lastChangedMileageLabel);
+        formPanel.add(lastChangedMileageField);
+        formPanel.add(serviceIntervalLabel);
+        formPanel.add(serviceIntervalField);
 
         JPanel bottomNavigationPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         JButton addDataButton = new JButton("Add Data to CSV");
@@ -174,11 +228,34 @@ public class Main {
                 return;
             }
 
+            if (calculateMilesCheckBox.isSelected()) {
+                String mileageSummary = computeRemainingMilesSummary(
+                    parentFrame,
+                    currentMileageField.getText().trim(),
+                    lastChangedMileageField.getText().trim(),
+                    serviceIntervalField.getText().trim()
+                );
+                if (mileageSummary == null) {
+                    return;
+                }
+                optionalNotes = optionalNotes.isEmpty() ? mileageSummary : optionalNotes + " | " + mileageSummary;
+            }
+
             saveEntryToCsv(parentFrame, chosenSection, itemName, specValue, optionalNotes);
             itemNameField.setText("");
             specValueField.setText("");
             notesField.setText("");
             customSectionField.setText("");
+            currentMileageField.setText("");
+            lastChangedMileageField.setText("");
+            serviceIntervalField.setText("");
+            calculateMilesCheckBox.setSelected(false);
+            currentMileageLabel.setVisible(false);
+            currentMileageField.setVisible(false);
+            lastChangedMileageLabel.setVisible(false);
+            lastChangedMileageField.setVisible(false);
+            serviceIntervalLabel.setVisible(false);
+            serviceIntervalField.setVisible(false);
         });
 
         backToMenuButton.addActionListener(actionEvent -> {
@@ -194,9 +271,34 @@ public class Main {
 
         return addPanel;
     }
+    private static String computeRemainingMilesSummary(JFrame parentFrame, String currentText, String lastText, String intervalText) {
+        try {
+            int currentMileage = Integer.parseInt(currentText);
+            int lastChangedMileage = Integer.parseInt(lastText);
+            int intervalMiles = Integer.parseInt(intervalText);
+
+            if (currentMileage < 0 || lastChangedMileage < 0 || intervalMiles <= 0) {
+                JOptionPane.showMessageDialog(parentFrame, "Mileage numbers must be positive.");
+                return null;
+            }
+
+            int milesDrivenSinceChange = currentMileage - lastChangedMileage;
+            int milesRemaining = intervalMiles - milesDrivenSinceChange;
+
+            if (milesRemaining > 0) {
+                return milesRemaining + " miles until next change";
+            } else if (milesRemaining == 0) {
+                return "Due for change right now";
+            } else {
+                return "Overdue by " + Math.abs(milesRemaining) + " miles";
+            }
+        } catch (NumberFormatException numberException) {
+            JOptionPane.showMessageDialog(parentFrame, "Please enter whole numbers for all mileage fields.");
+            return null;
+        }
+    }
 
     private static void saveEntryToCsv(JFrame parentFrame, String section, String item, String value, String notes) {
-        // Replace commas with semicolons so user input never splits into unintended CSV columns
         String cleanSection = section.replace(",", ";");
         String cleanItem = item.replace(",", ";");
         String cleanValue = value.replace(",", ";");
@@ -216,7 +318,6 @@ public class Main {
         availableSections.add("Fluid Capacities");
         availableSections.add("Maintenance");
 
-        // Scan the CSV file so any custom sections created earlier appear automatically in the dropdown
         File dataFile = new File(DATA_FILE_NAME);
         if (dataFile.exists()) {
             try (BufferedReader bufferedReader = new BufferedReader(new FileReader(dataFile))) {
@@ -224,7 +325,7 @@ public class Main {
                 while ((currentLine = bufferedReader.readLine()) != null) {
                     String[] rowParts = currentLine.split(",", 4);
                     if (rowParts.length > 0) {
-                        String savedSection = rowParts.trim();
+                        String savedSection = rowParts[0].trim();
                         if (!savedSection.isEmpty() && !availableSections.contains(savedSection)) {
                             availableSections.add(savedSection);
                         }
@@ -253,12 +354,11 @@ public class Main {
         try (BufferedReader bufferedReader = new BufferedReader(new FileReader(dataFile))) {
             String currentLine;
             while ((currentLine = bufferedReader.readLine()) != null) {
-                // Limit split to 4 parts so empty trailing notes fields are still preserved cleanly
                 String[] rowParts = currentLine.split(",", 4);
-                if (rowParts.length >= 3 && rowParts.equalsIgnoreCase(targetSection)) {
-                    String item = rowParts;
-                    String value = rowParts;
-                    String notes = rowParts.length == 4 ? rowParts : "";
+                if (rowParts.length >= 3 && rowParts[0].equalsIgnoreCase(targetSection)) {
+                    String item = rowParts[1];
+                    String value = rowParts[2];
+                    String notes = rowParts.length == 4 ? rowParts[3] : "";
                     if (notes.isEmpty()) {
                         viewDisplayArea.append("- " + item + ": " + value + "\n");
                     } else {
